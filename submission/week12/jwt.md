@@ -1,0 +1,16 @@
+# Jawaban Pertanyaan Autentikasi JWT (Week 12)
+
+### Question 1: Mengapa JWT lebih baik daripada session-based authentication?
+JWT bersifat **stateless**, artinya server tidak perlu menyimpan data sesi pengguna di memori atau database karena seluruh informasi identitas dan hak akses (*claims*) sudah tertanam di dalam token yang diverifikasi melalui tanda tangan kriptografi (*signature*). Hal ini membuat aplikasi jauh lebih mudah di-scale secara horizontal (*load balancing* ke banyak server tanpa perlu sinkronisasi *session store*), menghemat penggunaan memori server, serta sangat cocok untuk arsitektur *microservices* maupun aplikasi lintas platform (*web* dan *mobile*).
+
+### Question 2: Mengapa secret key harus disimpan di environment variable, bukan di application.properties?
+Menyimpan *secret key* langsung di `application.properties` berisiko tinggi menimbulkan kebocoran keamanan karena file konfigurasi tersebut umumnya ikut terunggah (*commit*) ke repositori kode seperti Git. Jika pihak luar mendapatkan *secret key* tersebut, mereka dapat memalsukan token JWT untuk menyamar sebagai pengguna mana pun (termasuk admin). Dengan menyimpannya di *environment variable*, kredensial sensitif terpisah dari kode sumber dan dapat diatur berbeda-beda sesuai lingkungan deployment (*development*, *staging*, maupun *production*).
+
+### Question 3: Mengapa JwtAuthenticationFilter harus berjalan sebelum UsernamePasswordAuthenticationFilter?
+`UsernamePasswordAuthenticationFilter` bertugas memproses autentikasi berbasis *form login* (username dan password). Pada request API yang membawa header `Authorization: Bearer <token>`, pengguna tidak mengirimkan username dan password lagi. Oleh karena itu, `JwtAuthenticationFilter` harus dijalankan lebih dulu untuk mengekstrak token, memvalidasinya, dan mengisi objek `Authentication` ke dalam `SecurityContextHolder`. Dengan begitu, ketika request melewati filter-filter keamanan berikutnya, Spring Security sudah mengenali bahwa request tersebut telah terautentikasi.
+
+### Question 4: Mengapa endpoint `/api/auth/**` harus public, sedangkan `/api/products/**` harus authenticated?
+Endpoint `/api/auth/**` (seperti `/login` dan `/register`) adalah pintu masuk awal bagi pengguna untuk mendaftar dan mendapatkan token JWT. Jika endpoint ini dikunci (*authenticated*), pengguna yang belum memiliki token tidak akan pernah bisa melakukan proses login. Sebaliknya, `/api/products/**` merupakan sumber daya (*resource*) utama aplikasi yang datanya harus dilindungi agar hanya pengguna yang sah dan memiliki token valid yang dapat mengaksesnya.
+
+### Question 5: Mengapa token yang sudah dikirim dari browser masih valid setelah logout di frontend?
+Karena JWT bersifat *stateless* dan terverifikasi mandiri berdasarkan tanda tangan digital (*signature*) serta waktu kedaluwarsanya (`exp`). Proses *logout* di sisi frontend umumnya hanya menghapus token dari penyimpanan browser (seperti `localStorage` atau `sessionStorage`), tanpa memberi tahu server. Selama masa berlaku token tersebut belum habis (*expired*), server backend akan tetap menganggap token itu sah jika ada pihak yang masih menyimpannya dan mengirimkannya kembali melalui header request.
